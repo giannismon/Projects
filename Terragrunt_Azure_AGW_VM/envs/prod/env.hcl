@@ -7,7 +7,7 @@
 locals {
   environment = "prod"
 
-  # Where the state of every prod unit lives (see Terraform_Azure_State_Backend).
+  # Where the state of every prod unit lives (created once, README > Before you start).
   state_storage_account = "sttfmonastiridisprod"
 
   ################################## Resource Group ##################################

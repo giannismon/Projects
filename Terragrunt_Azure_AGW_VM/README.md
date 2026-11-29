@@ -84,15 +84,56 @@ Connect: Azure portal → the VM → **Connect → Bastion** → Authentication 
 | `envs/qa/vms` | `sttfmonastiridisqa` | `tfstate` | `terragrunt-agw-vm/envs/qa/vms/terraform.tfstate` |
 | `envs/prod/agw` | `sttfmonastiridisprod` | `tfstate` | `terragrunt-agw-vm/envs/prod/agw/terraform.tfstate` |
 
-Each environment has its own storage account, created once by [Terraform_Azure_State_Backend](../Terraform_Azure_State_Backend), with no access keys, accessed with your Entra ID login (`use_azuread_auth`). Every unit has its own state **and its own lock**, so two people can apply different units at the same time.
+Each environment has its own storage account, created once with the script in **Before you start**, with no access keys, accessed with your Entra ID login (`use_azuread_auth`). Every unit has its own state **and its own lock**, so two people can apply different units at the same time.
 
 The folder path is part of the key: renaming `envs/` or a unit folder after the first deploy points Terragrunt at a new, empty state. Move the state first.
+
+## Before you start: create the state storage (once)
+
+The state is stored remotely, in Azure Storage: one storage account per environment (`sttfmonastiridisqa`, `sttfmonastiridisprod`), each with a `tfstate` container. Terraform and Terragrunt only **use** it, they do not create it, so run this **once, before the first `apply`** (Git Bash; needs the Azure CLI, `az login` and **Owner** on the subscription):
+
+```bash
+RG="rg-tfstate"
+LOCATION="westeurope"
+ME="$(az ad signed-in-user show --query id -o tsv)"
+
+# 1. The resource group
+az group create --name "$RG" --location "$LOCATION"
+
+# 2. One storage account per environment: no access keys, nothing public, TLS 1.2
+az storage account create --name sttfmonastiridisqa --resource-group "$RG" --location "$LOCATION" \
+  --sku Standard_LRS --min-tls-version TLS1_2 --allow-blob-public-access false --allow-shared-key-access false
+az storage account create --name sttfmonastiridisprod --resource-group "$RG" --location "$LOCATION" \
+  --sku Standard_GRS --min-tls-version TLS1_2 --allow-blob-public-access false --allow-shared-key-access false
+
+# 3. Keep every version of a state file; a deleted one can be restored (qa 7 days, prod 30)
+az storage account blob-service-properties update --account-name sttfmonastiridisqa --resource-group "$RG" \
+  --enable-versioning true --enable-delete-retention true --delete-retention-days 7
+az storage account blob-service-properties update --account-name sttfmonastiridisprod --resource-group "$RG" \
+  --enable-versioning true --enable-delete-retention true --delete-retention-days 30
+
+# 4. You may read/write the state. On the resource group, so every account inherits it.
+#    (Team: give it to a group instead: --assignee-object-id <group id> --assignee-principal-type Group)
+az role assignment create --assignee-object-id "$ME" --assignee-principal-type User \
+  --role "Storage Blob Data Contributor" --scope "$(az group show --name "$RG" --query id -o tsv)"
+
+sleep 90   # a new role needs a minute or two before it works
+
+# 5. The "tfstate" container in each account
+az storage container create --name tfstate --account-name sttfmonastiridisqa --auth-mode login
+az storage container create --name tfstate --account-name sttfmonastiridisprod --auth-mode login
+
+# 6. Nobody can delete it by accident
+az lock create --name do-not-delete --resource-group "$RG" --lock-type CanNotDelete
+```
+
+If step 5 fails with `403`, the role is not active yet: wait a minute and run step 5 again.
 
 ## Run it
 
 Requires:
 - Terraform, Terragrunt (`choco install terragrunt`) and the Azure CLI
-- [Terraform_Azure_State_Backend](../Terraform_Azure_State_Backend) applied once
+- the state storage created once (**Before you start**)
 - `az login` with **Owner** or **User Access Administrator** (the VM login role assignments need it)
 - an SSH key at `~/.ssh/id_rsa.pub` (`ssh-keygen -t rsa -b 4096`)
 

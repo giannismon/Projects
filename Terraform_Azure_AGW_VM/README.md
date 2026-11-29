@@ -159,11 +159,52 @@ IP blocking is handled at the WAF level because the VM never sees the original c
 | QA | `Standard_B1s` | `Standard_LRS` |
 | PROD | `Standard_D2s_v3` | `Premium_LRS` |
 
+## Before you start: create the state storage (once)
+
+The state is stored remotely, in Azure Storage: one storage account per environment (`sttfmonastiridisqa`, `sttfmonastiridisprod`), each with a `tfstate` container. Terraform and Terragrunt only **use** it, they do not create it, so run this **once, before the first `apply`** (Git Bash; needs the Azure CLI, `az login` and **Owner** on the subscription):
+
+```bash
+RG="rg-tfstate"
+LOCATION="westeurope"
+ME="$(az ad signed-in-user show --query id -o tsv)"
+
+# 1. The resource group
+az group create --name "$RG" --location "$LOCATION"
+
+# 2. One storage account per environment: no access keys, nothing public, TLS 1.2
+az storage account create --name sttfmonastiridisqa --resource-group "$RG" --location "$LOCATION" \
+  --sku Standard_LRS --min-tls-version TLS1_2 --allow-blob-public-access false --allow-shared-key-access false
+az storage account create --name sttfmonastiridisprod --resource-group "$RG" --location "$LOCATION" \
+  --sku Standard_GRS --min-tls-version TLS1_2 --allow-blob-public-access false --allow-shared-key-access false
+
+# 3. Keep every version of a state file; a deleted one can be restored (qa 7 days, prod 30)
+az storage account blob-service-properties update --account-name sttfmonastiridisqa --resource-group "$RG" \
+  --enable-versioning true --enable-delete-retention true --delete-retention-days 7
+az storage account blob-service-properties update --account-name sttfmonastiridisprod --resource-group "$RG" \
+  --enable-versioning true --enable-delete-retention true --delete-retention-days 30
+
+# 4. You may read/write the state. On the resource group, so every account inherits it.
+#    (Team: give it to a group instead: --assignee-object-id <group id> --assignee-principal-type Group)
+az role assignment create --assignee-object-id "$ME" --assignee-principal-type User \
+  --role "Storage Blob Data Contributor" --scope "$(az group show --name "$RG" --query id -o tsv)"
+
+sleep 90   # a new role needs a minute or two before it works
+
+# 5. The "tfstate" container in each account
+az storage container create --name tfstate --account-name sttfmonastiridisqa --auth-mode login
+az storage container create --name tfstate --account-name sttfmonastiridisprod --auth-mode login
+
+# 6. Nobody can delete it by accident
+az lock create --name do-not-delete --resource-group "$RG" --lock-type CanNotDelete
+```
+
+If step 5 fails with `403`, the role is not active yet: wait a minute and run step 5 again.
+
 ## Setup
 
 ### 0. Create the state storage (once)
 
-State is remote: each environment's `main.tf` has a `backend "azurerm"` block pointing at **its own** storage account (`sttfmonastiridisqa` / `sttfmonastiridisprod`, container `tfstate`, key `terraform-agw-vm.tfstate`), accessed with your Entra ID login, no access keys. The storage accounts are created by [Terraform_Azure_State_Backend](../Terraform_Azure_State_Backend); apply that first.
+Run the script in **Before you start** above. Each environment's `main.tf` then keeps its state in its own storage account (`backend "azurerm"`, container `tfstate`, key `terraform-agw-vm.tfstate`), accessed with your Entra ID login, no access keys.
 
 ### 1. Set your Azure subscription
 

@@ -7,7 +7,7 @@
 locals {
   environment = "qa"
 
-  # Where the state of every qa unit lives (see Terraform_Azure_State_Backend).
+  # Where the state of every qa unit lives (created once, README > Before you start).
   state_storage_account = "sttfmonastiridisqa"
 
   ################################## Resource Group ##################################

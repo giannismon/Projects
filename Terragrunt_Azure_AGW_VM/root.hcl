@@ -9,7 +9,7 @@ locals {
 
 # Remote state for every unit, written into each unit as backend.tf.
 # Each environment has its own storage account (state_storage_account in
-# env.hcl, created once by Terraform_Azure_State_Backend), accessed with your
+# env.hcl, created once with the script in README > Before you start), accessed with your
 # Entra ID login (no access keys). One key per unit, e.g.
 #   envs/qa/vms -> account sttfmonastiridisqa, container tfstate,
 #                  key terragrunt-agw-vm/envs/qa/vms/terraform.tfstate

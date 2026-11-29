@@ -8,8 +8,8 @@ terraform {
     }
   }
 
-  # State lives in this environment's storage account (created once by
-  # Terraform_Azure_State_Backend), read and written with your Entra ID
+  # State lives in this environment's storage account (created once with the
+  # script in README > Before you start), read and written with your Entra ID
   # login, never with access keys.
   backend "azurerm" {
     resource_group_name  = "rg-tfstate"
