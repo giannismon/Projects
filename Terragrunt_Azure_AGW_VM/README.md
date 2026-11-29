@@ -75,9 +75,26 @@ No VM has a password, and none is passed around:
 
 Connect: Azure portal → the VM → **Connect → Bastion** → Authentication type **Microsoft Entra ID**.
 
+## State: remote, one file per unit
+
+`root.hcl` has a single `remote_state` block that every unit inherits. Terragrunt writes it into each unit as `backend.tf`:
+
+| Unit | Container | Key |
+|---|---|---|
+| `envs/qa/vms` | `tfstate-qa` | `terragrunt-agw-vm/envs/qa/vms/terraform.tfstate` |
+| `envs/prod/agw` | `tfstate-prod` | `terragrunt-agw-vm/envs/prod/agw/terraform.tfstate` |
+
+The storage account is created once by [Terraform_Azure_State_Backend](../Terraform_Azure_State_Backend), has no access keys, and is accessed with your Entra ID login (`use_azuread_auth`). Every unit has its own state **and its own lock**, so two people can apply different units at the same time.
+
+The folder path is part of the key: renaming `envs/` or a unit folder after the first deploy points Terragrunt at a new, empty state. Move the state first.
+
 ## Run it
 
-Requires Terraform, Terragrunt (`choco install terragrunt`), `az login` with **Owner** or **User Access Administrator** (the login role assignments need it), and an SSH key at `~/.ssh/id_rsa.pub` (`ssh-keygen -t rsa -b 4096`).
+Requires:
+- Terraform, Terragrunt (`choco install terragrunt`) and the Azure CLI
+- [Terraform_Azure_State_Backend](../Terraform_Azure_State_Backend) applied once
+- `az login` with **Owner** or **User Access Administrator** (the VM login role assignments need it)
+- an SSH key at `~/.ssh/id_rsa.pub` (`ssh-keygen -t rsa -b 4096`)
 
 ```bash
 cd envs/qa
@@ -98,4 +115,4 @@ terragrunt apply
 
 - **`run --all` runs everything below the current folder.** From `envs/` it would hit qa **and** prod. Always run it from inside `envs/qa` or `envs/prod`.
 - **`run --all plan` on a fresh environment fails.** The units have no `mock_outputs`, so `plan` needs its dependencies to exist already. Use `run --all apply` for the first deploy.
-- **State is local**: `terraform.tfstate` sits inside each unit's `.terragrunt-cache`, so deleting that folder loses the state. For anything real, add a `remote_state` block with an `azurerm` backend to `root.hcl`.
+- **`.terragrunt-cache` is disposable.** State is remote, so deleting the cache only means the next run downloads providers and modules again (`export TF_PLUGIN_CACHE_DIR=~/.terraform.d/plugin-cache` avoids re-downloading the provider for every unit).

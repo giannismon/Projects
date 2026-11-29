@@ -7,6 +7,16 @@ terraform {
       version = "~> 3.0"
     }
   }
+
+  # State lives in Azure Storage (created once by Terraform_Azure_State_Backend),
+  # read and written with your Entra ID login, never with access keys.
+  backend "azurerm" {
+    resource_group_name  = "rg-tfstate"
+    storage_account_name = "sttfstatemonastiridis"
+    container_name       = "tfstate-qa"
+    key                  = "terraform-agw-vm.tfstate"
+    use_azuread_auth     = true
+  }
 }
 
 provider "azurerm" {

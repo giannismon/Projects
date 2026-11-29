@@ -1,0 +1,6 @@
+# Local state of the bootstrap itself: never commit it
+.terraform/
+*.tfstate
+*.tfstate.*
+.terraform.lock.hcl
+tfplan

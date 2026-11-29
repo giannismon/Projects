@@ -161,6 +161,10 @@ IP blocking is handled at the WAF level because the VM never sees the original c
 
 ## Setup
 
+### 0. Create the state storage (once)
+
+State is remote: each environment's `main.tf` has a `backend "azurerm"` block (container `tfstate-qa` / `tfstate-prod`, key `terraform-agw-vm.tfstate`), accessed with your Entra ID login, no access keys. The storage account itself is created by [Terraform_Azure_State_Backend](../Terraform_Azure_State_Backend); apply that first.
+
 ### 1. Set your Azure subscription
 
 ```bash

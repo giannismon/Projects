@@ -5,6 +5,9 @@
 # Remove one: delete its entry. No other file changes.
 
 locals {
+  # Also the name of this environment's state container (tfstate-<environment>) in root.hcl.
+  environment = "prod"
+
   ################################## Resource Group ##################################
   rg_name  = "rg-ioannis-prod"
   location = "West Europe"
@@ -84,7 +87,7 @@ locals {
 
   ################################## Tags ##################################
   tags = {
-    environment = "prod"
+    environment = local.environment
     managed_by  = "terragrunt"
   }
 }
