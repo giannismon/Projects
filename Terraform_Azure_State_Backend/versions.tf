@@ -16,7 +16,18 @@ terraform {
     }
   }
 
-  # No backend: this folder creates the state storage, so its own state stays local.
+  # First apply: no backend, the state stays local (the storage does not exist yet).
+  # Right after it, uncomment this block and run `terraform init -migrate-state`:
+  # the state moves to Azure, so anyone else who runs this folder sees the same
+  # state instead of trying to create everything again.
+  #
+  # backend "azurerm" {
+  #   resource_group_name  = "rg-tfstate"
+  #   storage_account_name = "sttfmonastiridisprod"
+  #   container_name       = "tfstate"
+  #   key                  = "bootstrap.tfstate"
+  #   use_azuread_auth     = true
+  # }
 }
 
 provider "azurerm" {

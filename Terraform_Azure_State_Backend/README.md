@@ -39,8 +39,18 @@ az logout && az login
 
 If the containers fail with `403` on the very first apply, your token was issued before you joined the group: run `az logout && az login` and `terraform apply` again.
 
+**Right after the first apply**, move this folder's own state to Azure, so that anyone else who runs it works on the same state: uncomment the `backend "azurerm"` block in `versions.tf`, then
+
+```bash
+terraform init -migrate-state
+```
+
+## Run by someone else
+
+Safe. Whoever **creates** the group becomes its owner and first member; later applies, by anyone, leave owners and that membership as they are (`ignore_changes`), and members added in the portal are never removed. Another admin only needs to be a member of `sg-tfstate-admins` and to use the shared state (step above): their apply then shows `No changes`.
+
 ## Good to know
 
 - **Does the group already exist?** Terraform knows from its state: the first apply creates it, later applies leave it alone. If someone created a group with the same name by hand, the apply stops instead of making a duplicate. Bring it under Terraform once with `terraform import azuread_group.state_admins /groups/<object id>`.
 - Storage account names are **globally unique**. If one is taken, change it here and in that environment's backend (`envs/<env>/main.tf` for Terraform, `state_storage_account` in `env.hcl` for Terragrunt).
-- This folder keeps its **own** state locally (`terraform.tfstate`, not in git), because it creates the storage the others use.
+- Until you migrate it, this folder keeps its **own** state locally (`terraform.tfstate`, not in git), because on the first apply the storage does not exist yet.
