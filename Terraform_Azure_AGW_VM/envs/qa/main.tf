@@ -8,12 +8,13 @@ terraform {
     }
   }
 
-  # State lives in Azure Storage (created once by Terraform_Azure_State_Backend),
-  # read and written with your Entra ID login, never with access keys.
+  # State lives in this environment's storage account (created once by
+  # Terraform_Azure_State_Backend), read and written with your Entra ID
+  # login, never with access keys.
   backend "azurerm" {
     resource_group_name  = "rg-tfstate"
-    storage_account_name = "sttfstatemonastiridis"
-    container_name       = "tfstate-qa"
+    storage_account_name = "sttfmonastiridisqa"
+    container_name       = "tfstate"
     key                  = "terraform-agw-vm.tfstate"
     use_azuread_auth     = true
   }
@@ -88,6 +89,7 @@ module "vms" {
   # No password: people log in with Entra ID, the SSH key is break-glass only.
   admin_ssh_public_key = file(pathexpand(var.admin_ssh_public_key_path))
   entra_logins         = var.entra_logins
+  grant_deployer_login = var.grant_deployer_login
 }
 
 module "disks" {

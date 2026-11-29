@@ -125,7 +125,7 @@ one is ever needed.
 No VM has a password. People log in with their own Entra ID account:
 
 - Every VM gets a **system-assigned identity** and the **`AADSSHLoginForLinux`** extension, which installs the Entra login agent inside the VM.
-- Who may log in is an Azure role on the resource group: **`Virtual Machine Administrator Login`** (sudo) or **`Virtual Machine User Login`**. Whoever runs Terraform gets admin login; teams are added as Entra **groups** in `entra_logins`.
+- Who may log in is an Azure role on the resource group: **`Virtual Machine Administrator Login`** (sudo) or **`Virtual Machine User Login`**. Teams are Entra **groups** in `entra_logins`; `grant_deployer_login = true` (lab only) also lets whoever runs Terraform log in.
 - Taking someone out of the group takes away their access. There is no shared password to leak, rotate or type.
 - The local admin has only an SSH **public** key (`~/.ssh/id_rsa.pub`), kept as break-glass for when Entra login is broken.
 - The VMs need outbound HTTPS to `packages.microsoft.com`, `login.microsoftonline.com` and `pas.windows.net`. Subnets created by azurerm 3.x keep Azure's default outbound access; on a private subnet add a NAT Gateway.
@@ -163,7 +163,7 @@ IP blocking is handled at the WAF level because the VM never sees the original c
 
 ### 0. Create the state storage (once)
 
-State is remote: each environment's `main.tf` has a `backend "azurerm"` block (container `tfstate-qa` / `tfstate-prod`, key `terraform-agw-vm.tfstate`), accessed with your Entra ID login, no access keys. The storage account itself is created by [Terraform_Azure_State_Backend](../Terraform_Azure_State_Backend); apply that first.
+State is remote: each environment's `main.tf` has a `backend "azurerm"` block pointing at **its own** storage account (`sttfmonastiridisqa` / `sttfmonastiridisprod`, container `tfstate`, key `terraform-agw-vm.tfstate`), accessed with your Entra ID login, no access keys. The storage accounts are created by [Terraform_Azure_State_Backend](../Terraform_Azure_State_Backend); apply that first.
 
 ### 1. Set your Azure subscription
 
@@ -176,18 +176,7 @@ The account needs **Owner** or **User Access Administrator** on the subscription
 
 ### 2. Configure variables
 
-No password to set. In `terraform.tfvars` of the environment:
-
-```hcl
-entra_logins = {
-  vm-admins = {
-    object_id = "<ENTRA_GROUP_OBJECT_ID>"   # Entra ID > Groups > the group > Object ID
-    admin     = true                         # sudo
-  }
-}
-```
-
-You get admin login yourself without adding anything. The break-glass SSH key is read from `~/.ssh/id_rsa.pub`; create one with `ssh-keygen -t rsa -b 4096` if it does not exist.
+No password to set. As committed, `terraform.tfvars` is in **lab mode**: `grant_deployer_login = true` lets whoever runs Terraform log in as admin, so it works without any group. The break-glass SSH key is read from `~/.ssh/id_rsa.pub`; create one with `ssh-keygen -t rsa -b 4096` if it does not exist.
 
 ### 3. Deploy QA
 
@@ -206,3 +195,12 @@ terraform init
 terraform plan -out=tfplan
 terraform apply tfplan
 ```
+
+## Going to production
+
+The design is already production's; only the lab shortcut changes:
+
+1. **Groups** (owned by the identity team): `sg-vm-admins-<env>` (sudo) and optionally `sg-vm-users-<env>`.
+2. In each `terraform.tfvars`: uncomment `entra_logins`, put the groups' Object IDs (`az ad group show --group sg-vm-admins-prod --query id -o tsv`) and set `grant_deployer_login = false`.
+3. **Run from a pipeline**, one service connection per environment (workload identity federation, no secret), with an approval gate on prod. Nobody applies prod from a laptop.
+4. People get admin access just-in-time: PIM for Groups on `sg-vm-admins-prod`.

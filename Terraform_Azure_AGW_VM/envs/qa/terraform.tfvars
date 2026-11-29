@@ -24,16 +24,19 @@ subnets = {
 ################################## Virtual Machines ##################################
 admin_username = "azureuser"
 
-# No password anywhere. Logins go through Entra ID; whoever runs terraform
-# gets admin login automatically. Add teams as Entra groups (Object ID from
-# Entra ID > Groups). admin = true gives sudo.
+# No password anywhere. People log in with Entra ID.
+# Production: through GROUPS (Object ID: Entra ID > Groups > the group),
+#             and grant_deployer_login = false.
+# Lab:        grant_deployer_login = true lets whoever runs terraform log in as admin.
+grant_deployer_login = true
+
 entra_logins = {
   # vm-admins = {
-  #   object_id = "00000000-0000-0000-0000-000000000000"
-  #   admin     = true
+  #   object_id = "00000000-0000-0000-0000-000000000000" # sg-vm-admins-qa
+  #   admin     = true # sudo
   # }
-  # vm-readers = {
-  #   object_id = "00000000-0000-0000-0000-000000000000"
+  # vm-users = {
+  #   object_id = "00000000-0000-0000-0000-000000000000" # sg-vm-users-qa
   # }
 }
 

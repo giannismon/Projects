@@ -22,4 +22,5 @@ inputs = {
   # No password: people log in with Entra ID, the SSH key is break-glass only.
   admin_ssh_public_key = file(pathexpand(local.env.admin_ssh_public_key_path))
   entra_logins         = local.env.entra_logins
+  grant_deployer_login = local.env.grant_deployer_login
 }

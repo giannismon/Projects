@@ -1,7 +1,8 @@
 data "azurerm_client_config" "current" {}
 
 locals {
-  # Who may log in to the VMs with Microsoft Entra ID.
+  # Who may log in to the VMs with Microsoft Entra ID: the groups in
+  # var.entra_logins, plus the deployer only if grant_deployer_login (lab).
   # The deployer is added here because its object_id comes from a data source
   # (same pattern as the deployer access policy in the keyvault module).
   deployer_login = var.grant_deployer_login ? {

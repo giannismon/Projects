@@ -65,7 +65,8 @@ variable "admin_ssh_public_key" {
 
 variable "entra_logins" {
   description = <<-EOT
-    Entra ID users or (better) groups that may log in, keyed by a logical name.
+    Entra groups that may log in, keyed by a logical name. People get access
+    by joining the group, never one by one.
     object_id = the group's Object ID in Entra ID.
     admin = true gives sudo (Virtual Machine Administrator Login),
     false gives a normal user (Virtual Machine User Login).
@@ -75,12 +76,17 @@ variable "entra_logins" {
     admin     = optional(bool, false)
   }))
   default = {}
+
+  validation {
+    condition     = alltrue([for l in var.entra_logins : can(regex("^[0-9a-fA-F-]{36}$", l.object_id))])
+    error_message = "entra_logins: object_id must be the group's Object ID (a GUID). Replace the <...> placeholder."
+  }
 }
 
 variable "grant_deployer_login" {
-  description = "Whether the identity running Terraform may log in to the VMs as admin."
+  description = "Lab shortcut: let whoever runs Terraform log in as admin. Leave false in production (the deployer is a pipeline) and use entra_logins."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "tags" {

@@ -38,6 +38,12 @@ variable "entra_logins" {
   default = {}
 }
 
+variable "grant_deployer_login" {
+  description = "Lab shortcut: whoever runs terraform may log in as admin. false in production."
+  type        = bool
+  default     = false
+}
+
 variable "address_space" {
   description = "Address space of the virtual network."
   type        = list(string)

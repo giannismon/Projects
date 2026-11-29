@@ -70,7 +70,7 @@ The map key (`qa`, `app2`, `disk1`) is the resource's identity in state. Renamin
 No VM has a password, and none is passed around:
 
 - Every VM gets a system-assigned identity and the `AADSSHLoginForLinux` extension (the Entra login agent).
-- Login rights are Azure roles on the resource group: `Virtual Machine Administrator Login` (sudo) or `Virtual Machine User Login`. Whoever runs terragrunt gets admin login; teams go in `entra_logins` in `env.hcl` as Entra groups.
+- Login rights are Azure roles on the resource group: `Virtual Machine Administrator Login` (sudo) or `Virtual Machine User Login`. Teams go in `entra_logins` in `env.hcl` as Entra groups; `grant_deployer_login = true` (lab only, as committed) also lets whoever runs terragrunt log in.
 - The local admin has only an SSH public key (`~/.ssh/id_rsa.pub`), as break-glass.
 
 Connect: Azure portal → the VM → **Connect → Bastion** → Authentication type **Microsoft Entra ID**.
@@ -79,12 +79,12 @@ Connect: Azure portal → the VM → **Connect → Bastion** → Authentication 
 
 `root.hcl` has a single `remote_state` block that every unit inherits. Terragrunt writes it into each unit as `backend.tf`:
 
-| Unit | Container | Key |
-|---|---|---|
-| `envs/qa/vms` | `tfstate-qa` | `terragrunt-agw-vm/envs/qa/vms/terraform.tfstate` |
-| `envs/prod/agw` | `tfstate-prod` | `terragrunt-agw-vm/envs/prod/agw/terraform.tfstate` |
+| Unit | Storage account (`state_storage_account` in `env.hcl`) | Container | Key |
+|---|---|---|---|
+| `envs/qa/vms` | `sttfmonastiridisqa` | `tfstate` | `terragrunt-agw-vm/envs/qa/vms/terraform.tfstate` |
+| `envs/prod/agw` | `sttfmonastiridisprod` | `tfstate` | `terragrunt-agw-vm/envs/prod/agw/terraform.tfstate` |
 
-The storage account is created once by [Terraform_Azure_State_Backend](../Terraform_Azure_State_Backend), has no access keys, and is accessed with your Entra ID login (`use_azuread_auth`). Every unit has its own state **and its own lock**, so two people can apply different units at the same time.
+Each environment has its own storage account, created once by [Terraform_Azure_State_Backend](../Terraform_Azure_State_Backend), with no access keys, accessed with your Entra ID login (`use_azuread_auth`). Every unit has its own state **and its own lock**, so two people can apply different units at the same time.
 
 The folder path is part of the key: renaming `envs/` or a unit folder after the first deploy points Terragrunt at a new, empty state. Move the state first.
 
@@ -116,3 +116,12 @@ terragrunt apply
 - **`run --all` runs everything below the current folder.** From `envs/` it would hit qa **and** prod. Always run it from inside `envs/qa` or `envs/prod`.
 - **`run --all plan` on a fresh environment fails.** The units have no `mock_outputs`, so `plan` needs its dependencies to exist already. Use `run --all apply` for the first deploy.
 - **`.terragrunt-cache` is disposable.** State is remote, so deleting the cache only means the next run downloads providers and modules again (`export TF_PLUGIN_CACHE_DIR=~/.terraform.d/plugin-cache` avoids re-downloading the provider for every unit).
+
+## Going to production
+
+The design is already production's; only the lab shortcut changes:
+
+1. **Groups** (owned by the identity team): `sg-vm-admins-<env>` (sudo) and optionally `sg-vm-users-<env>`.
+2. In each `env.hcl`: uncomment `entra_logins`, put the groups' Object IDs (`az ad group show --group sg-vm-admins-prod --query id -o tsv`) and set `grant_deployer_login = false`.
+3. **Run from a pipeline**, one service connection per environment (workload identity federation, no secret), with an approval gate on prod. Nobody applies prod from a laptop.
+4. People get admin access just-in-time: PIM for Groups on `sg-vm-admins-prod`.

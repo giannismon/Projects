@@ -8,10 +8,11 @@ locals {
 }
 
 # Remote state for every unit, written into each unit as backend.tf.
-# Storage created once by Terraform_Azure_State_Backend, accessed with your
-# Entra ID login (no access keys). One container per environment, one key per
-# unit, e.g. envs/qa/vms -> container "tfstate-qa",
-#            key "terragrunt-agw-vm/envs/qa/vms/terraform.tfstate".
+# Each environment has its own storage account (state_storage_account in
+# env.hcl, created once by Terraform_Azure_State_Backend), accessed with your
+# Entra ID login (no access keys). One key per unit, e.g.
+#   envs/qa/vms -> account sttfmonastiridisqa, container tfstate,
+#                  key terragrunt-agw-vm/envs/qa/vms/terraform.tfstate
 remote_state {
   backend = "azurerm"
 
@@ -22,8 +23,8 @@ remote_state {
 
   config = {
     resource_group_name  = "rg-tfstate"
-    storage_account_name = "sttfstatemonastiridis"
-    container_name       = "tfstate-${local.env.environment}"
+    storage_account_name = local.env.state_storage_account
+    container_name       = "tfstate"
     key                  = "terragrunt-agw-vm/${path_relative_to_include()}/terraform.tfstate"
     use_azuread_auth     = true
   }

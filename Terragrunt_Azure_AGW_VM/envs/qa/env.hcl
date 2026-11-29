@@ -5,8 +5,10 @@
 # Remove one: delete its entry. No other file changes.
 
 locals {
-  # Also the name of this environment's state container (tfstate-<environment>) in root.hcl.
   environment = "qa"
+
+  # Where the state of every qa unit lives (see Terraform_Azure_State_Backend).
+  state_storage_account = "sttfmonastiridisqa"
 
   ################################## Resource Group ##################################
   rg_name  = "rg-ioannis-qa"
@@ -34,16 +36,19 @@ locals {
   ################################## Virtual Machines ##################################
   admin_username = "azureuser"
 
-  # No password anywhere. Logins go through Entra ID; whoever runs terragrunt
-  # gets admin login automatically. Add teams as Entra groups (Object ID from
-  # Entra ID > Groups). admin = true gives sudo.
+  # No password anywhere. People log in with Entra ID.
+  # Production: through GROUPS (Object ID: Entra ID > Groups > the group),
+  #             and grant_deployer_login = false.
+  # Lab:        grant_deployer_login = true lets whoever runs terragrunt log in as admin.
+  grant_deployer_login = true
+
   entra_logins = {
     # vm-admins = {
-    #   object_id = "00000000-0000-0000-0000-000000000000"
-    #   admin     = true
+    #   object_id = "00000000-0000-0000-0000-000000000000" # sg-vm-admins-qa
+    #   admin     = true # sudo
     # }
-    # vm-readers = {
-    #   object_id = "00000000-0000-0000-0000-000000000000"
+    # vm-users = {
+    #   object_id = "00000000-0000-0000-0000-000000000000" # sg-vm-users-qa
     # }
   }
 
