@@ -30,7 +30,12 @@ diff=$((now - last_run))
 
 if [[ $sum -eq 0 && $count -ge $ALERT_LAST && $diff -ge $COOLDOWN ]]; then
     echo "ALERT: URL $URL is unhealthy. Triggering pipeline..."
-    bash "$PIPELINE_SCRIPT"
-    echo "$now" > "$FLAG_FILE"
-    > "$STATUS_FILE"
+    # Start the cooldown only if the pipeline really started; otherwise the
+    # next run (one minute later) tries again.
+    if bash "$PIPELINE_SCRIPT"; then
+        echo "$now" > "$FLAG_FILE"
+        > "$STATUS_FILE"
+    else
+        echo "ERROR: pipeline trigger failed, retrying on the next run"
+    fi
 fi

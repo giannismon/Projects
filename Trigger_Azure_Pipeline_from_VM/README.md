@@ -15,7 +15,7 @@ Azure Functions and Logic Apps charge per execution when used as pipeline trigge
 3. Logs `1` (healthy) or `0` (unhealthy) to `url_status.log`
 4. If the last 25 checks are all `0` **and** the cooldown has passed, it calls `pipeline.sh`
 5. `pipeline.sh` triggers the Azure DevOps pipeline via the REST API
-6. The cooldown timer resets and the log is cleared
+6. If the API call succeeded, the cooldown timer resets and the log is cleared. If it failed (bad PAT, wrong pipeline id), no cooldown starts and the next run tries again
 
 ## Setup
 
