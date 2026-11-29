@@ -1,8 +1,8 @@
-# Root config. Every unit under live/ includes this file with:
+# Root config. Every unit under envs/ includes this file with:
 #   include "root" { path = find_in_parent_folders("root.hcl") }
 
 locals {
-  # env.hcl of the environment the unit lives in (live/qa or live/prod).
+  # env.hcl of the environment the unit lives in (envs/qa or envs/prod).
   # The search starts from the unit's folder, not from this file.
   env = read_terragrunt_config(find_in_parent_folders("env.hcl")).locals
 }

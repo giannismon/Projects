@@ -9,7 +9,7 @@ The modules are exact copies of the Terraform ones. The only addition is `identi
 ```
 Terragrunt_Azure_AGW_VM/
 ├── root.hcl                  # provider + inputs every unit gets (rg name, location, tags)
-├── live/
+├── envs/
 │   ├── qa/
 │   │   ├── env.hcl           # ALL qa values: the equivalent of terraform.tfvars
 │   │   ├── rg/               # one folder = one unit = one state
@@ -26,8 +26,8 @@ Terragrunt_Azure_AGW_VM/
 
 | Terraform project | Terragrunt project |
 |---|---|
-| `envs/qa/terraform.tfvars` | `live/qa/env.hcl` |
-| `module "vms" { ... }` in `main.tf` | `live/qa/vms/terragrunt.hcl` |
+| `envs/qa/terraform.tfvars` | `envs/qa/env.hcl` |
+| `module "vms" { ... }` in `main.tf` | `envs/qa/vms/terragrunt.hcl` |
 | `module.networking.subnet_ids["vm"]` | `dependency.networking.outputs.subnet_ids["vm"]` |
 | one state for the whole env | one state per unit |
 
@@ -46,7 +46,7 @@ Terragrunt works out this order from the `dependency` / `dependencies` blocks.
 
 ## Add a second VM
 
-In `live/qa/env.hcl` add an entry under `vms`, and its disks under `disks` if it needs any:
+In `envs/qa/env.hcl` add an entry under `vms`, and its disks under `disks` if it needs any:
 
 ```hcl
 vms = {
@@ -80,7 +80,7 @@ Connect: Azure portal → the VM → **Connect → Bastion** → Authentication 
 Requires Terraform, Terragrunt (`choco install terragrunt`), `az login` with **Owner** or **User Access Administrator** (the login role assignments need it), and an SSH key at `~/.ssh/id_rsa.pub` (`ssh-keygen -t rsa -b 4096`).
 
 ```bash
-cd live/qa
+cd envs/qa
 terragrunt hcl validate          # checks the HCL of every unit
 terragrunt run --all apply       # every unit, in dependency order
 terragrunt run --all plan        # once everything exists
@@ -89,13 +89,13 @@ terragrunt run --all plan        # once everything exists
 One unit on its own:
 
 ```bash
-cd live/qa/vms
+cd envs/qa/vms
 terragrunt plan
 terragrunt apply
 ```
 
 ## Things to know
 
-- **`run --all` runs everything below the current folder.** From `live/` it would hit qa **and** prod. Always run it from inside `live/qa` or `live/prod`.
+- **`run --all` runs everything below the current folder.** From `envs/` it would hit qa **and** prod. Always run it from inside `envs/qa` or `envs/prod`.
 - **`run --all plan` on a fresh environment fails.** The units have no `mock_outputs`, so `plan` needs its dependencies to exist already. Use `run --all apply` for the first deploy.
 - **State is local**: `terraform.tfstate` sits inside each unit's `.terragrunt-cache`, so deleting that folder loses the state. For anything real, add a `remote_state` block with an `azurerm` backend to `root.hcl`.
