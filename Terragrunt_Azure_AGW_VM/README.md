@@ -90,11 +90,14 @@ The folder path is part of the key: renaming `envs/` or a unit folder after the 
 
 ## Before you start: create the state storage (once)
 
-The state is stored remotely, in Azure Storage: one storage account per environment (`sttfmonastiridisqa`, `sttfmonastiridisprod`), each with a `tfstate` container. Terraform and Terragrunt only **use** it, they do not create it, so run this **once, before the first `apply`** (Git Bash; needs the Azure CLI, `az login` and **Owner** on the subscription):
+The state is stored remotely, in Azure Storage: one storage account per environment (`sttfmonastiridisqa`, `sttfmonastiridisprod`), each with a `tfstate` container. Access goes to the group `sg-tfstate-admins`, not to a person. Terraform and Terragrunt only **use** this storage, they do not create it, so run this **once, before the first `apply`** (Git Bash; needs the Azure CLI, `az login`, **Owner** on the subscription and the right to create groups in Entra ID).
+
+**Part 1: storage, group, role**
 
 ```bash
 RG="rg-tfstate"
 LOCATION="westeurope"
+GROUP="sg-tfstate-admins"
 ME="$(az ad signed-in-user show --query id -o tsv)"
 
 # 1. The resource group
@@ -112,22 +115,42 @@ az storage account blob-service-properties update --account-name sttfmonastiridi
 az storage account blob-service-properties update --account-name sttfmonastiridisprod --resource-group "$RG" \
   --enable-versioning true --enable-delete-retention true --delete-retention-days 30
 
-# 4. You may read/write the state. On the resource group, so every account inherits it.
-#    (Team: give it to a group instead: --assignee-object-id <group id> --assignee-principal-type Group)
-az role assignment create --assignee-object-id "$ME" --assignee-principal-type User \
+# 4. The admin group, only if it does not exist yet (Entra ID would happily create a second one)
+GROUP_ID="$(az ad group show --group "$GROUP" --query id -o tsv 2>/dev/null)"
+if [ -z "$GROUP_ID" ]; then
+  GROUP_ID="$(az ad group create --display-name "$GROUP" --mail-nickname "$GROUP" --query id -o tsv)"
+fi
+
+# 5. You, as a member of the group
+if [ "$(az ad group member check --group "$GROUP_ID" --member-id "$ME" --query value -o tsv)" != "true" ]; then
+  az ad group member add --group "$GROUP_ID" --member-id "$ME"
+fi
+
+# 6. Read/write on the state, for the GROUP, on the whole resource group (every account inherits it)
+az role assignment create --assignee-object-id "$GROUP_ID" --assignee-principal-type Group \
   --role "Storage Blob Data Contributor" --scope "$(az group show --name "$RG" --query id -o tsv)"
+```
 
-sleep 90   # a new role needs a minute or two before it works
+**Sign in again**, so your token knows you are now in the group (without this, Part 2 fails with `403`):
 
-# 5. The "tfstate" container in each account
+```bash
+az logout && az login
+```
+
+**Part 2: containers and lock**
+
+```bash
+RG="rg-tfstate"
+
+# 7. The "tfstate" container in each account
 az storage container create --name tfstate --account-name sttfmonastiridisqa --auth-mode login
 az storage container create --name tfstate --account-name sttfmonastiridisprod --auth-mode login
 
-# 6. Nobody can delete it by accident
+# 8. Nobody can delete it by accident
 az lock create --name do-not-delete --resource-group "$RG" --lock-type CanNotDelete
 ```
 
-If step 5 fails with `403`, the role is not active yet: wait a minute and run step 5 again.
+If step 7 still fails with `403`, the new role is not active yet: wait a minute and run it again. To give a colleague access later, add them to `sg-tfstate-admins` (portal, or `az ad group member add`); nothing else changes.
 
 ## Run it
 
