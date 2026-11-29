@@ -1,0 +1,19 @@
+# The vms unit reads the admin's PUBLIC ssh key from ~/.ssh/id_rsa.pub.
+# On the agent it comes from the pipeline variable adminSshPublicKey (not a
+# secret: it is a public key).
+
+steps:
+  - bash: |
+      set -Eeuo pipefail
+      case "${ADMIN_SSH_PUBLIC_KEY}" in
+        ssh-*) ;;
+        *)
+          echo "##vso[task.logissue type=error]Set the pipeline variable adminSshPublicKey to the admin's PUBLIC ssh key (ssh-rsa AAAA...)."
+          exit 1
+          ;;
+      esac
+      mkdir -p "$HOME/.ssh"
+      printf '%s\n' "${ADMIN_SSH_PUBLIC_KEY}" > "$HOME/.ssh/id_rsa.pub"
+    displayName: Write the admin SSH public key
+    env:
+      ADMIN_SSH_PUBLIC_KEY: $(adminSshPublicKey)

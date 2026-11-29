@@ -1,0 +1,30 @@
+# Installs the pinned Terraform and Terragrunt versions (variables terraformVersion
+# and terragruntVersion), checking each download against its published checksum.
+
+steps:
+  - bash: |
+      set -Eeuo pipefail
+      mkdir -p "$HOME/bin"
+      cd "$(Agent.TempDirectory)"
+
+      # Terraform
+      zip="terraform_${TERRAFORM_RELEASE}_linux_amd64.zip"
+      curl -fsSLO "https://releases.hashicorp.com/terraform/${TERRAFORM_RELEASE}/${zip}"
+      curl -fsSLO "https://releases.hashicorp.com/terraform/${TERRAFORM_RELEASE}/terraform_${TERRAFORM_RELEASE}_SHA256SUMS"
+      grep " ${zip}$" "terraform_${TERRAFORM_RELEASE}_SHA256SUMS" | sha256sum -c -
+      unzip -oq "${zip}" -d "$HOME/bin"
+
+      # Terragrunt
+      base="https://github.com/gruntwork-io/terragrunt/releases/download/v${TERRAGRUNT_RELEASE}"
+      curl -fsSLO "${base}/terragrunt_linux_amd64"
+      curl -fsSL -o terragrunt_SHA256SUMS "${base}/SHA256SUMS"
+      grep " terragrunt_linux_amd64$" terragrunt_SHA256SUMS | sha256sum -c -
+      install -m 0755 terragrunt_linux_amd64 "$HOME/bin/terragrunt"
+
+      echo "##vso[task.prependpath]$HOME/bin"
+      "$HOME/bin/terraform" version
+      "$HOME/bin/terragrunt" --version
+    displayName: Install Terraform and Terragrunt
+    env:
+      TERRAFORM_RELEASE: $(terraformVersion)
+      TERRAGRUNT_RELEASE: $(terragruntVersion)

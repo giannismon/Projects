@@ -21,6 +21,7 @@ Terragrunt_Azure_AGW_VM/
 │   │   ├── agw/
 │   │   └── bastion/
 │   └── prod/                 # same units, only env.hcl differs
+├── pipelines/                # Azure DevOps pipeline (see Pipeline below)
 └── modules/                  # rg, identity, keyvault, networking, vm, disk, agw, bastion
 ```
 
@@ -175,11 +176,52 @@ terragrunt plan
 terragrunt apply
 ```
 
+## Pipeline (Azure DevOps)
+
+`pipelines/azure-pipelines.yml`, with three small templates next to it:
+
+```
+pull request to master:  validate
+push to master:          validate ──► qa: plan ──► apply ──► prod: plan ──► (approval) ──► apply
+```
+
+| Stage | What it runs |
+|---|---|
+| validate | `terragrunt hcl fmt --check`, `terraform fmt -check`, `terraform validate` on every module (no Azure access) |
+| qa / prod | `terragrunt run --all plan`, then `terragrunt run --all apply` in a deployment job of the Azure DevOps environment `qa` / `prod` |
+
+It runs on a Microsoft-hosted agent (`ubuntu-latest`), installs pinned Terraform and Terragrunt and checks their checksums, and signs in to Azure with a service connection per environment (workload identity federation, no secret). Terraform and the backend use that sign-in through the `AzureCLI@2` task.
+
+### Set it up once
+
+1. **Service connections** (Project settings → Service connections → New → Azure Resource Manager → Workload identity federation, automatic): `azure-qa` and `azure-prod`, scoped to the subscription. Each gets its own service principal, with Contributor.
+2. **Extra rights for each service principal** (its Object ID is on the service connection → Manage service principal):
+   ```bash
+   SP="<object id of the service principal>"
+   # the vms unit creates the VM login role assignments, which Contributor cannot do
+   az role assignment create --assignee-object-id "$SP" --assignee-principal-type ServicePrincipal \
+     --role "User Access Administrator" --scope "/subscriptions/$(az account show --query id -o tsv)"
+   # read/write on the state
+   az ad group member add --group sg-tfstate-admins --member-id "$SP"
+   ```
+3. **Environments** (Pipelines → Environments): `qa` and `prod`. On `prod`: Approvals and checks → Approvals.
+4. **Pipeline variable** `adminSshPublicKey`: the contents of `~/.ssh/id_rsa.pub` (a public key, not a secret).
+5. **The pipeline** (Pipelines → New pipeline → GitHub → this repo → Existing Azure Pipelines YAML file): `/Terragrunt_Azure_AGW_VM/pipelines/azure-pipelines.yml`.
+6. **First run**: Run pipeline and tick **First deploy**. Plan needs the environments to exist, so the first run goes straight to apply. Every later run plans first.
+
+### Good to know
+
+- The apply job plans again before applying. Read the plan job's log before approving prod.
+- With `grant_deployer_login = true` in `env.hcl`, the pipeline's service principal becomes a VM admin. In production set it to `false` and use groups in `entra_logins`.
+- `sg-tfstate-admins` gives both service principals access to both environments' state. For strict separation, give each one `Storage Blob Data Contributor` on its own environment's storage account instead.
+- `User Access Administrator` can grant any role. In production, prefer *Role Based Access Control Administrator* with a condition that only allows the two VM login roles.
+- A Microsoft-hosted agent works because the state storage has a public endpoint, protected by Entra ID. If you make it private, move to a self-hosted agent inside the VNet.
+
 ## Things to know
 
 - **`run --all` runs everything below the current folder.** From `envs/` it would hit qa **and** prod. Always run it from inside `envs/qa` or `envs/prod`.
 - **`run --all plan` on a fresh environment fails.** The units have no `mock_outputs`, so `plan` needs its dependencies to exist already. Use `run --all apply` for the first deploy.
-- **`.terragrunt-cache` is disposable.** State is remote, so deleting the cache only means the next run downloads providers and modules again (`export TF_PLUGIN_CACHE_DIR=~/.terraform.d/plugin-cache` avoids re-downloading the provider for every unit).
+- **`.terragrunt-cache` is disposable.** State is remote, so deleting the cache only means the next run downloads providers and modules again. Add `--provider-cache` to `run --all` to download the provider once for all units; do not use `TF_PLUGIN_CACHE_DIR` with `run --all`, the units run in parallel and clash on it.
 
 ## Going to production
 

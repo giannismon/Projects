@@ -1,0 +1,68 @@
+# Terragrunt AGW + VM
+#   pull request to master: validate
+#   push to master:          validate -> qa (plan, apply) -> prod (plan, approval, apply)
+# Setup in Azure DevOps: Terragrunt_Azure_AGW_VM/README.md > "Pipeline (Azure DevOps)".
+
+trigger:
+  branches:
+    include: [master]
+  paths:
+    include: [Terragrunt_Azure_AGW_VM]
+
+pr:
+  branches:
+    include: [master]
+  paths:
+    include: [Terragrunt_Azure_AGW_VM]
+
+parameters:
+  - name: firstDeploy
+    displayName: First deploy (the environments do not exist yet, so skip plan)
+    type: boolean
+    default: false
+
+variables:
+  terraformVersion: "1.9.8"
+  terragruntVersion: "1.2.3"
+  projectDir: $(Build.SourcesDirectory)/Terragrunt_Azure_AGW_VM
+
+pool:
+  vmImage: ubuntu-latest
+
+stages:
+  - stage: validate
+    displayName: Validate
+    jobs:
+      - job: validate
+        displayName: Format and validate
+        timeoutInMinutes: 20
+        steps:
+          - template: install-tools.yml
+
+          - bash: |
+              set -Eeuo pipefail
+              terragrunt hcl fmt --check
+              terraform fmt -check -recursive modules
+              for module in modules/*/; do
+                echo "== ${module}"
+                terraform -chdir="${module}" init -backend=false -input=false >/dev/null
+                terraform -chdir="${module}" validate
+              done
+            displayName: Format check and terraform validate
+            workingDirectory: $(projectDir)
+            env:
+              TF_PLUGIN_CACHE_DIR: $(Agent.TempDirectory)/plugin-cache # modules run one by one, so one shared cache is safe
+
+  - template: deploy-env.yml
+    parameters:
+      environment: qa
+      serviceConnection: azure-qa
+      firstDeploy: ${{ parameters.firstDeploy }}
+      dependsOn: [validate]
+
+  - template: deploy-env.yml
+    parameters:
+      environment: prod
+      serviceConnection: azure-prod
+      firstDeploy: ${{ parameters.firstDeploy }}
+      dependsOn: [qa]

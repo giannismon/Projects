@@ -1,0 +1,65 @@
+# One environment: plan (read it in the logs), then apply behind the approvals
+# and checks of the Azure DevOps environment with the same name.
+# Runs only for pushes to master, never for pull requests.
+
+parameters:
+  - name: environment # qa | prod: folder envs/<environment> and Azure DevOps environment
+    type: string
+  - name: serviceConnection # Azure Resource Manager service connection (workload identity federation)
+    type: string
+  - name: firstDeploy
+    type: boolean
+    default: false
+  - name: dependsOn
+    type: object
+    default: []
+
+stages:
+  - stage: ${{ parameters.environment }}
+    displayName: Deploy ${{ parameters.environment }}
+    dependsOn: ${{ parameters.dependsOn }}
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/master'))
+    jobs:
+      # Plan needs the environment to exist already (dependencies need real
+      # outputs), so the very first run skips it: queue it with "First deploy".
+      - ${{ if eq(parameters.firstDeploy, false) }}:
+          - job: plan
+            displayName: Plan
+            timeoutInMinutes: 30
+            steps:
+              - template: install-tools.yml
+              - template: ssh-public-key.yml
+              - task: AzureCLI@2
+                displayName: terragrunt run --all plan
+                inputs:
+                  azureSubscription: ${{ parameters.serviceConnection }}
+                  scriptType: bash
+                  scriptLocation: inlineScript
+                  workingDirectory: $(projectDir)/envs/${{ parameters.environment }}
+                  inlineScript: |
+                    set -Eeuo pipefail
+                    terragrunt run --all plan --non-interactive --provider-cache
+
+      - deployment: apply
+        displayName: Apply
+        ${{ if eq(parameters.firstDeploy, false) }}:
+          dependsOn: plan
+        environment: ${{ parameters.environment }} # approvals for prod are set on this environment
+        timeoutInMinutes: 90
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self # deployment jobs do not check out the repo by themselves
+                - template: install-tools.yml
+                - template: ssh-public-key.yml
+                - task: AzureCLI@2
+                  displayName: terragrunt run --all apply
+                  inputs:
+                    azureSubscription: ${{ parameters.serviceConnection }}
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    workingDirectory: $(projectDir)/envs/${{ parameters.environment }}
+                    inlineScript: |
+                      set -Eeuo pipefail
+                      terragrunt run --all apply --non-interactive --provider-cache
