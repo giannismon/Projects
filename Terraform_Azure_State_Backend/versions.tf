@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.3" # optional() with a default value in an object type
+  required_version = ">= 1.3"
 
   required_providers {
     azurerm = {
@@ -12,13 +12,11 @@ terraform {
     }
   }
 
-  # No backend block on purpose: this folder creates the storage that every
-  # other project uses for its state, so its own state stays LOCAL.
+  # No backend: this folder creates the state storage, so its own state stays local.
 }
 
 provider "azurerm" {
   features {}
 
-  # Containers are created through Entra ID, because the accounts have no access keys.
-  storage_use_azuread = true
+  storage_use_azuread = true # the accounts have no access keys
 }
