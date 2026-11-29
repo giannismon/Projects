@@ -1,4 +1,5 @@
-# .gitignore for Terragrunt/Terraform
+# Terragrunt / Terraform
+.terragrunt-cache/
 .terraform/
 *.tfstate
 *.tfstate.backup

@@ -1,15 +1,16 @@
-include "root" { path = find_in_parent_folders() }
-
-locals {
-  env = read_terragrunt_config(find_in_parent_folders("env.hcl")).locals
+include "root" {
+  path = find_in_parent_folders("root.hcl")
 }
 
-terraform { source = "../../../modules/identity" }
+terraform {
+  source = "../../../modules/identity"
+}
 
-dependency "rg" { config_path = "../rg" }
+# Only ordering: the resource group must exist first.
+dependencies {
+  paths = ["../rg"]
+}
 
 inputs = {
-  project_name        = local.env.project_name
-  resource_group_name = dependency.rg.outputs.rg_name
-  location            = dependency.rg.outputs.rg_location
+  name = "id-agw"
 }

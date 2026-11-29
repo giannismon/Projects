@@ -1,10 +1,21 @@
-include "root" { path = find_in_parent_folders() }
+include "root" {
+  path = find_in_parent_folders("root.hcl")
+}
 
-terraform { source = "../../../modules/networking" }
+locals {
+  env = read_terragrunt_config(find_in_parent_folders("env.hcl")).locals
+}
 
-dependency "rg" { config_path = "../rg" }
+terraform {
+  source = "../../../modules/networking"
+}
+
+# Only ordering: the resource group must exist first.
+dependencies {
+  paths = ["../rg"]
+}
 
 inputs = {
-  resource_group_name = dependency.rg.outputs.rg_name
-  location            = dependency.rg.outputs.rg_location
+  address_space = local.env.address_space
+  subnets       = local.env.subnets
 }

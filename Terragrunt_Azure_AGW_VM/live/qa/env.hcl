@@ -1,21 +1,76 @@
+# Everything that differs between qa and prod lives in this file.
+# It plays the role of terraform.tfvars in the Terraform project.
+#
+# Add a VM:   add an entry under vms (and its disks under disks).
+# Remove one: delete its entry. No other file changes.
+
 locals {
-  location       = "West Europe"
+  ################################## Resource Group ##################################
+  rg_name  = "rg-ioannis-qa"
+  location = "West Europe"
+
+  ################################## Key Vault ##################################
+  kv_name = "kv-ioannis-qa"
+
+  ################################## Networking ##################################
+  address_space = ["10.0.0.0/16"]
+
+  subnets = {
+    vm = {
+      address_prefix = "10.0.1.0/24"
+    }
+    agw = {
+      address_prefix = "10.0.2.0/24"
+    }
+    bastion = {
+      address_prefix = "10.0.3.0/24"
+      name           = "AzureBastionSubnet"
+    }
+  }
+
+  ################################## Virtual Machines ##################################
+  # The password is NOT stored here. Before running terragrunt:
+  #   export VM_ADMIN_PASSWORD='...'
+  admin_username = "azureuser"
+
+  vms = {
+    qa = {
+      private_ip   = "10.0.1.10"
+      vm_size      = "Standard_B1s"
+      os_disk_type = "Standard_LRS"
+    }
+    # app2 = {
+    #   private_ip = "10.0.1.11"
+    #   vm_size    = "Standard_B1s"
+    # }
+  }
+
+  ################################## Data Disks ##################################
+  disks = {
+    disk1 = {
+      vm           = "qa"
+      disk_size_gb = 100
+      disk_type    = "Standard_LRS"
+      lun          = 0
+    }
+    disk2 = {
+      vm           = "qa"
+      disk_size_gb = 50
+      disk_type    = "Standard_LRS"
+      lun          = 1
+    }
+    # disk3 = {
+    #   vm           = "app2"
+    #   disk_size_gb = 256
+    #   disk_type    = "Standard_LRS"
+    #   lun          = 0
+    #   caching      = "ReadOnly"
+    # }
+  }
+
+  ################################## Tags ##################################
   tags = {
     environment = "qa"
-    managed_by  = "terraform"
+    managed_by  = "terragrunt"
   }
-  project_name   = "ioannis"
-  rg_name        = "rg-ioannis-qa"
-  kv_name        = "kv-ioannis-qa"
-  vm_name        = "qa"
-  vm_size        = "Standard_B1s"
-  admin_username = "azureuser"
-  private_ip     = "10.0.1.10"
-  disk_size_gb   = 100
-  disk_type      = "Standard_LRS"
-  disk2_size_gb  = 50
-  disk2_type     = "Standard_LRS"
-  agw_name       = "main"
-  blocked_ip     = "1.2.3.4/32"
-  admin_password = "MyP@ssword123!"
 }

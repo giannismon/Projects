@@ -1,11 +1,20 @@
+variable "bastion_subnet_id" {
+  description = "Id of the AzureBastionSubnet."
+  type        = string
+}
+
 variable "resource_group_name" {
-  type = string
+  description = "Resource group of the Bastion host."
+  type        = string
 }
 
 variable "location" {
-  type = string
+  description = "Azure region."
+  type        = string
 }
 
-variable "bastion_subnet_id" {
-  type = string
+variable "tags" {
+  description = "Tags applied to the Bastion host and its public IP."
+  type        = map(string)
+  default     = {}
 }

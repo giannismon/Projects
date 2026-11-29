@@ -1,11 +1,20 @@
-variable "project_name" {
-  type = string
+variable "name" {
+  description = "Name of the user assigned identity."
+  type        = string
 }
 
 variable "resource_group_name" {
-  type = string
+  description = "Resource group of the identity."
+  type        = string
 }
 
 variable "location" {
-  type = string
+  description = "Azure region."
+  type        = string
+}
+
+variable "tags" {
+  description = "Tags applied to the identity."
+  type        = map(string)
+  default     = {}
 }
