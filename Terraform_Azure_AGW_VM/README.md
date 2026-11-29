@@ -55,7 +55,7 @@ Terraform creates resources in this order based on dependencies:
 1. **Resource Group** — everything else depends on it
 2. **User Assigned Identity** — created in env main.tf, needed by Key Vault and AGW
 3. **Key Vault** + **Networking** — parallel; Key Vault depends on the identity's principal_id
-4. **Virtual Machine** — requires VM subnet (networking) and password (Key Vault)
+4. **Virtual Machine** — requires VM subnet (networking); then the Entra ID login extension and login roles
 5. **Managed Disks (x2)** — parallel, attached to the VM after it is created
 6. **Application Gateway (WAF_v2)** — requires AGW subnet, VM private IP, identity, and SSL cert from Key Vault
 7. **Azure Bastion** — requires the Bastion subnet
@@ -68,7 +68,7 @@ Terraform creates resources in this order based on dependencies:
 | *(env main.tf)* | User Assigned Identity | Grants AGW access to Key Vault certificates |
 | `keyvault` | Key Vault + secrets & certificates (`for_each`) | Access policies, secrets and certificates come from maps |
 | `networking` | VNet + Subnets (`for_each`) | Any number of subnets, keyed by logical name |
-| `vm` | Virtual Machines (`for_each`) | Any number of VMs in the private subnet, no public IP |
+| `vm` | Virtual Machines (`for_each`) | Any number of VMs in the private subnet, no public IP, no password: login with Microsoft Entra ID |
 | `disk` | Managed Disks (`for_each`) | Any number of data disks, each attached to a named VM |
 | `agw` | Application Gateway WAF_v2 + WAF Policy | Public-facing reverse proxy with HTTPS termination, HTTP→HTTPS redirect, IP blocking, and OWASP 3.2 rules. Listeners, pools, rules, probes and WAF rules are all `dynamic` blocks driven by maps |
 | `bastion` | Azure Bastion | Secure RDP/SSH access without public IP |
@@ -120,6 +120,18 @@ one is ever needed.
 
 ## Security
 
+### VM login with Microsoft Entra ID
+
+No VM has a password. People log in with their own Entra ID account:
+
+- Every VM gets a **system-assigned identity** and the **`AADSSHLoginForLinux`** extension, which installs the Entra login agent inside the VM.
+- Who may log in is an Azure role on the resource group: **`Virtual Machine Administrator Login`** (sudo) or **`Virtual Machine User Login`**. Whoever runs Terraform gets admin login; teams are added as Entra **groups** in `entra_logins`.
+- Taking someone out of the group takes away their access. There is no shared password to leak, rotate or type.
+- The local admin has only an SSH **public** key (`~/.ssh/id_rsa.pub`), kept as break-glass for when Entra login is broken.
+- The VMs need outbound HTTPS to `packages.microsoft.com`, `login.microsoftonline.com` and `pas.windows.net`. Subnets created by azurerm 3.x keep Azure's default outbound access; on a private subnet add a NAT Gateway.
+
+Connect: Azure portal → the VM → **Connect → Bastion** → Authentication type **Microsoft Entra ID**.
+
 ### HTTPS Termination
 
 The AGW terminates HTTPS using a self-signed certificate generated and stored in Key Vault:
@@ -156,21 +168,30 @@ az login
 az account set --subscription "<YOUR_SUBSCRIPTION_ID>"
 ```
 
+The account needs **Owner** or **User Access Administrator** on the subscription or resource group: Terraform creates the VM login role assignments, and Contributor cannot create role assignments.
+
 ### 2. Configure variables
 
-Edit `terraform.tfvars` in the desired environment and set:
+No password to set. In `terraform.tfvars` of the environment:
 
 ```hcl
-admin_password = "<YOUR_ADMIN_PASSWORD>"
+entra_logins = {
+  vm-admins = {
+    object_id = "<ENTRA_GROUP_OBJECT_ID>"   # Entra ID > Groups > the group > Object ID
+    admin     = true                         # sudo
+  }
+}
 ```
+
+You get admin login yourself without adding anything. The break-glass SSH key is read from `~/.ssh/id_rsa.pub`; create one with `ssh-keygen -t rsa -b 4096` if it does not exist.
 
 ### 3. Deploy QA
 
 ```bash
 cd envs/qa/
 terraform init
-terraform plan
-terraform apply -auto-approve
+terraform plan -out=tfplan
+terraform apply tfplan
 ```
 
 ### 4. Deploy PROD
@@ -178,6 +199,6 @@ terraform apply -auto-approve
 ```bash
 cd envs/prod/
 terraform init
-terraform plan
-terraform apply -auto-approve
+terraform plan -out=tfplan
+terraform apply tfplan
 ```

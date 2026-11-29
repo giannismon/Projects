@@ -29,9 +29,23 @@ locals {
   }
 
   ################################## Virtual Machines ##################################
-  # The password is NOT stored here. Before running terragrunt:
-  #   export VM_ADMIN_PASSWORD='...'
   admin_username = "azureuser"
+
+  # No password anywhere. Logins go through Entra ID; whoever runs terragrunt
+  # gets admin login automatically. Add teams as Entra groups (Object ID from
+  # Entra ID > Groups). admin = true gives sudo.
+  entra_logins = {
+    # vm-admins = {
+    #   object_id = "00000000-0000-0000-0000-000000000000"
+    #   admin     = true
+    # }
+    # vm-readers = {
+    #   object_id = "00000000-0000-0000-0000-000000000000"
+    # }
+  }
+
+  # Break-glass only: the PUBLIC key of the local admin.
+  admin_ssh_public_key_path = "~/.ssh/id_rsa.pub"
 
   vms = {
     prod = {

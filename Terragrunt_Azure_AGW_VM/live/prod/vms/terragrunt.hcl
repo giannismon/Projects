@@ -14,13 +14,12 @@ dependency "networking" {
   config_path = "../networking"
 }
 
-dependency "keyvault" {
-  config_path = "../keyvault"
-}
-
 inputs = {
   vms            = local.env.vms # one VM per entry in env.hcl
   subnet_id      = dependency.networking.outputs.subnet_ids["vm"]
   admin_username = local.env.admin_username
-  admin_password = dependency.keyvault.outputs.secret_values["vm-admin-password"]
+
+  # No password: people log in with Entra ID, the SSH key is break-glass only.
+  admin_ssh_public_key = file(pathexpand(local.env.admin_ssh_public_key_path))
+  entra_logins         = local.env.entra_logins
 }

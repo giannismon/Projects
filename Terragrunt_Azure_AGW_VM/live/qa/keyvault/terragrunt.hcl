@@ -17,13 +17,6 @@ dependency "identity" {
 inputs = {
   kv_name = local.env.kv_name
 
-  secrets = {
-    # Read from the environment, never from git. Fails fast if it is not set.
-    "vm-admin-password" = {
-      value = get_env("VM_ADMIN_PASSWORD")
-    }
-  }
-
   certificates = {
     "agw-ssl-cert" = {
       subject = "CN=agw-monastiridis"

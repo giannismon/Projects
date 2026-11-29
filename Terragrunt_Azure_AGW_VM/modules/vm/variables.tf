@@ -49,10 +49,38 @@ variable "admin_username" {
   type        = string
 }
 
-variable "admin_password" {
-  description = "Local admin password, shared by every VM, read from Key Vault."
+variable "admin_ssh_public_key" {
+  description = <<-EOT
+    PUBLIC SSH key of the local admin. Break-glass only: day-to-day logins go
+    through Entra ID. A public key is safe to keep in git; the private key never
+    leaves your machine.
+  EOT
   type        = string
-  sensitive   = true
+
+  validation {
+    condition     = startswith(trimspace(var.admin_ssh_public_key), "ssh-")
+    error_message = "admin_ssh_public_key must be a PUBLIC key (ssh-rsa AAAA...), never the private key."
+  }
+}
+
+variable "entra_logins" {
+  description = <<-EOT
+    Entra ID users or (better) groups that may log in, keyed by a logical name.
+    object_id = the group's Object ID in Entra ID.
+    admin = true gives sudo (Virtual Machine Administrator Login),
+    false gives a normal user (Virtual Machine User Login).
+  EOT
+  type = map(object({
+    object_id = string
+    admin     = optional(bool, false)
+  }))
+  default = {}
+}
+
+variable "grant_deployer_login" {
+  description = "Whether the identity running Terraform may log in to the VMs as admin."
+  type        = bool
+  default     = true
 }
 
 variable "tags" {

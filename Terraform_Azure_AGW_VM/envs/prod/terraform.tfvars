@@ -23,7 +23,22 @@ subnets = {
 
 ################################## Virtual Machines ##################################
 admin_username = "azureuser"
-admin_password = "P@ssw0rd1234!"
+
+# No password anywhere. Logins go through Entra ID; whoever runs terraform
+# gets admin login automatically. Add teams as Entra groups (Object ID from
+# Entra ID > Groups). admin = true gives sudo.
+entra_logins = {
+  # vm-admins = {
+  #   object_id = "00000000-0000-0000-0000-000000000000"
+  #   admin     = true
+  # }
+  # vm-readers = {
+  #   object_id = "00000000-0000-0000-0000-000000000000"
+  # }
+}
+
+# Break-glass only: the PUBLIC key of the local admin (default ~/.ssh/id_rsa.pub).
+# admin_ssh_public_key_path = "~/.ssh/id_rsa.pub"
 
 vms = {
   prod = {

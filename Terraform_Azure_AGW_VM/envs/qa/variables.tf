@@ -23,10 +23,19 @@ variable "admin_username" {
   type        = string
 }
 
-variable "admin_password" {
-  description = "Local admin password, stored in Key Vault as vm-admin-password."
+variable "admin_ssh_public_key_path" {
+  description = "Path to the PUBLIC SSH key of the local admin (break-glass access only)."
   type        = string
-  sensitive   = true
+  default     = "~/.ssh/id_rsa.pub"
+}
+
+variable "entra_logins" {
+  description = "Entra ID groups or users that may log in. admin = true gives sudo."
+  type = map(object({
+    object_id = string
+    admin     = optional(bool, false)
+  }))
+  default = {}
 }
 
 variable "address_space" {

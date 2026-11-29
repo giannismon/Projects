@@ -40,12 +40,6 @@ module "keyvault" {
   location            = module.rg.rg_location
   tags                = var.tags
 
-  secrets = {
-    "vm-admin-password" = {
-      value = var.admin_password
-    }
-  }
-
   certificates = {
     "agw-ssl-cert" = {
       subject = "CN=agw-monastiridis"
@@ -79,8 +73,11 @@ module "vms" {
   resource_group_name = module.rg.rg_name
   location            = module.rg.rg_location
   admin_username      = var.admin_username
-  admin_password      = module.keyvault.secret_values["vm-admin-password"]
   tags                = var.tags
+
+  # No password: people log in with Entra ID, the SSH key is break-glass only.
+  admin_ssh_public_key = file(pathexpand(var.admin_ssh_public_key_path))
+  entra_logins         = var.entra_logins
 }
 
 module "disks" {

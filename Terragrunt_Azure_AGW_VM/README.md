@@ -35,8 +35,9 @@ Terragrunt_Azure_AGW_VM/
 
 ```
 rg
-├── identity ── keyvault ──┐
-└── networking ────────────┴── vms ── disks
+├── identity ── keyvault
+└── networking
+     ├── vms ── disks
      ├── bastion
      └── agw   (also needs identity, keyvault and vms)
 ```
@@ -64,16 +65,19 @@ disks = {
 
 The map key (`qa`, `app2`, `disk1`) is the resource's identity in state. Renaming a key destroys the resource and creates it again, so a disk loses its data.
 
+## VM login: Microsoft Entra ID, no passwords
+
+No VM has a password, and none is passed around:
+
+- Every VM gets a system-assigned identity and the `AADSSHLoginForLinux` extension (the Entra login agent).
+- Login rights are Azure roles on the resource group: `Virtual Machine Administrator Login` (sudo) or `Virtual Machine User Login`. Whoever runs terragrunt gets admin login; teams go in `entra_logins` in `env.hcl` as Entra groups.
+- The local admin has only an SSH public key (`~/.ssh/id_rsa.pub`), as break-glass.
+
+Connect: Azure portal → the VM → **Connect → Bastion** → Authentication type **Microsoft Entra ID**.
+
 ## Run it
 
-Requires Terraform and Terragrunt (`choco install terragrunt`), and `az login`.
-
-The VM password is never stored in git. Set it before **any** terragrunt command:
-
-```bash
-export VM_ADMIN_PASSWORD='<strong password>'        # Git Bash
-$env:VM_ADMIN_PASSWORD = '<strong password>'        # PowerShell
-```
+Requires Terraform, Terragrunt (`choco install terragrunt`), `az login` with **Owner** or **User Access Administrator** (the login role assignments need it), and an SSH key at `~/.ssh/id_rsa.pub` (`ssh-keygen -t rsa -b 4096`).
 
 ```bash
 cd live/qa
