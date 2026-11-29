@@ -56,15 +56,18 @@ resource "azurerm_storage_account" "state" {
 
 # Read/write on the state files, for the GROUP (not for one person).
 # Owner alone is not enough for blob data.
+#
+# One role on the whole resource group: every storage account in it inherits
+# it, including the account of an environment added later, which therefore
+# works at once with no new role and no wait.
 resource "azurerm_role_assignment" "state" {
-  for_each = azurerm_storage_account.state
-
-  scope                = each.value.id
+  scope                = azurerm_resource_group.state.id
   role_definition_name = "Storage Blob Data Contributor"
   principal_id         = azuread_group.state_admins.object_id
 }
 
-# A new role and a new group membership need a minute or two before they work.
+# First apply only: the new role and the new group membership need a minute
+# or two before they work.
 resource "time_sleep" "wait_for_role" {
   create_duration = "90s"
   depends_on      = [azurerm_role_assignment.state, azuread_group_member.me]

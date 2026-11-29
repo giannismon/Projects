@@ -16,9 +16,9 @@ rg-tfstate                       ← "do not delete" lock
 ```
 
 - Every storage account has **no access keys** (Entra ID only), keeps **every previous version** of each state file, and cannot be deleted by Terraform (`prevent_destroy`) or from the portal (lock).
-- **Read/write on the state goes to the group**, not to a person. You get access because you are a member. To give a colleague access, add them to `sg-tfstate-admins` in the portal: nothing to change in code.
+- **Read/write on the state goes to the group**, not to a person, as **one role on the whole `rg-tfstate`**. Every storage account in it inherits that role. You get access because you are a member. To give a colleague access, add them to `sg-tfstate-admins` in the portal: nothing to change in code.
 
-All values are in `terraform.tfvars`. Another environment = another entry in `environments`.
+All values are in `terraform.tfvars`. Another environment = another entry in `environments`: the plan only adds its storage account and container, and it works at once because it inherits the existing role (no new role, no wait).
 
 ## Run it
 
