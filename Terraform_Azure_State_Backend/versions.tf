@@ -6,6 +6,10 @@ terraform {
       source  = "hashicorp/azurerm"
       version = "~> 3.0"
     }
+    azuread = {
+      source  = "hashicorp/azuread"
+      version = "~> 3.0"
+    }
     time = {
       source  = "hashicorp/time"
       version = "~> 0.9"
@@ -20,3 +24,6 @@ provider "azurerm" {
 
   storage_use_azuread = true # the accounts have no access keys
 }
+
+provider "azuread" {} # Entra ID: creates the admin group, uses your az login
+

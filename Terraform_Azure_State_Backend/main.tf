@@ -1,12 +1,24 @@
 # Creates, once, the storage for the Terraform state of every environment:
-# one locked-down storage account per environment, each with a "tfstate" container.
+# one locked-down storage account per environment, each with a "tfstate"
+# container, and the admin group whose members may read/write it.
 
-data "azurerm_client_config" "current" {}
+data "azuread_client_config" "current" {} # who runs terraform: you
 
-locals {
-  # Who may read/write the state: the admin group (production) or,
-  # until that group exists, whoever runs terraform (lab).
-  state_admin = coalesce(var.admin_group_object_id, data.azurerm_client_config.current.object_id)
+# The admin group. First apply: created. Later applies: already in the state,
+# nothing to do. If a group with this name was made by hand, the apply stops
+# instead of creating a duplicate (import it once, see README).
+resource "azuread_group" "state_admins" {
+  display_name            = var.admin_group_name
+  security_enabled        = true
+  prevent_duplicate_names = true
+  owners                  = [data.azuread_client_config.current.object_id]
+}
+
+# You, as a member. Manages only your own membership, so people added later
+# in the portal are never removed.
+resource "azuread_group_member" "me" {
+  group_object_id  = azuread_group.state_admins.object_id
+  member_object_id = data.azuread_client_config.current.object_id
 }
 
 resource "azurerm_resource_group" "state" {
@@ -42,19 +54,20 @@ resource "azurerm_storage_account" "state" {
   }
 }
 
-# Read/write on the state files. Owner alone is not enough for blob data.
+# Read/write on the state files, for the GROUP (not for one person).
+# Owner alone is not enough for blob data.
 resource "azurerm_role_assignment" "state" {
   for_each = azurerm_storage_account.state
 
   scope                = each.value.id
   role_definition_name = "Storage Blob Data Contributor"
-  principal_id         = local.state_admin
+  principal_id         = azuread_group.state_admins.object_id
 }
 
-# A new role needs a minute or two before it works.
+# A new role and a new group membership need a minute or two before they work.
 resource "time_sleep" "wait_for_role" {
   create_duration = "90s"
-  depends_on      = [azurerm_role_assignment.state]
+  depends_on      = [azurerm_role_assignment.state, azuread_group_member.me]
 }
 
 resource "azurerm_storage_container" "tfstate" {

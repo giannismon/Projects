@@ -8,10 +8,9 @@ variable "resource_group_name" {
   type        = string
 }
 
-variable "admin_group_object_id" {
-  description = "Object ID of the Entra group that may read/write the state. Not set: whoever runs terraform (lab)."
+variable "admin_group_name" {
+  description = "Entra group whose members may read/write the state. Created by this folder, with you as a member."
   type        = string
-  default     = null
 }
 
 variable "environments" {

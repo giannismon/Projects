@@ -1,9 +1,8 @@
 resource_group_name = "rg-tfstate"
 location            = "West Europe"
 
-# Production: the Object ID of the Entra group that may read/write the state.
-# Not set: whoever runs terraform gets access (lab).
-# admin_group_object_id = "00000000-0000-0000-0000-000000000000"
+# Created by terraform, with you as a member. Add colleagues to it in the portal.
+admin_group_name = "sg-tfstate-admins"
 
 environments = {
   qa = {
